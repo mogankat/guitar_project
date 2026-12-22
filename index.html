@@ -324,7 +324,7 @@ body.light {
 
     <!-- Chords in Key (diatonic) -->
     <div class="menu-section" id="diatonic-section">
-      <h3>Chords in Key</h3>
+      <h3>Chords in Key <span class="help" tabindex="0">?<span class="tip">The chords of the key set by the Root (and Name, for a scale or minor chord). Tap one to show it. Type a <b>progression</b> in Roman numerals (<code>I IV V</code>, <code>I V vi IV</code>, <code>ii7 V7 Imaj7</code>) to see its chords together, one shape each, all in the area of the neck picked in the frets menu.</span></span></h3>
       <div class="menu-row">
         <span class="menu-label">Show</span>
         <button class="btn" id="diatonic-btn" onclick="toggleDiatonic()">Off</button>
@@ -332,6 +332,10 @@ body.light {
       </div>
       <div class="chip-group" id="diatonic-chips" style="margin-top:8px"></div>
       <div id="diatonic-hint" style="font-size:10px;color:#888;line-height:1.5;margin-top:6px"></div>
+      <div class="menu-row" id="kp-row" style="margin-top:10px;margin-bottom:0">
+        <input id="kp-text" type="text" placeholder="Progression, e.g. I IV V or ii7 V7 Imaj7" aria-label="Progression" style="flex:1;min-width:0" oninput="onKeyProgInput()">
+        <select id="kp-area" aria-label="Frets" title="Area of the neck" onchange="onKeyProgArea()" style="width:auto;flex:0 0 auto" disabled></select>
+      </div>
     </div>
 
     <!-- Shapes: scale boxes + CAGED chord shapes, sharing one Dots control -->
@@ -485,17 +489,7 @@ body.light {
         <div id="cs-controls">
           <div class="menu-row" style="gap:6px">
             <select id="cs-root" style="width:auto;flex:0 0 auto"></select>
-            <select id="cs-qual" style="width:auto;flex:0 0 auto">
-              <option value="Major">Major</option>
-              <option value="Minor">Minor</option>
-              <option value="5">5 (Power)</option>
-              <option value="7">7</option>
-              <option value="m7">Minor 7</option>
-              <option value="Dim">Dim</option>
-              <option value="Sus2">Sus2</option>
-              <option value="Sus4">Sus4</option>
-              <option value="Aug">Aug</option>
-            </select>
+            <select id="cs-qual" style="width:auto;flex:0 0 auto" aria-label="Chord quality"></select>
             <select id="cs-shape" style="width:auto;flex:0 0 auto">
               <option value="auto">Auto</option>
               <option value="C">C-shape</option>
@@ -602,9 +596,12 @@ const SCALE_INTERVALS = {
   'Maj Pent':[0,2,4,7,9], 'Min Pent':[0,3,5,7,10],
   'Maj Blues':[0,2,3,4,7,9], 'Min Blues':[0,3,5,6,7,10]
 };
+// Chord qualities, in the order the menus list them: triads and the power
+// chord first, then the sevenths built on them, then the added-9th chords.
 const CHORD_INTERVALS = {
-  Major:[0,4,7], Minor:[0,3,7], Sus2:[0,2,7], Sus4:[0,5,7],
-  '7':[0,4,7,10], m7:[0,3,7,10], '5':[0,7], Dim:[0,3,6], Aug:[0,4,8], Add9:[0,4,7,2]
+  Major:[0,4,7], Minor:[0,3,7], '5':[0,7], Sus2:[0,2,7], Sus4:[0,5,7], Dim:[0,3,6], Aug:[0,4,8],
+  '7':[0,4,7,10], maj7:[0,4,7,11], m7:[0,3,7,10], m7b5:[0,3,6,10], dim7:[0,3,6,9],
+  Add9:[0,4,7,2], '9':[0,4,7,10,2]
 };
 
 const SCALE_DEGREES = {
@@ -624,18 +621,20 @@ const SCALE_DEGREES = {
   'Min Blues':{0:'1',3:'b3',5:'4',6:'b5',7:'5',10:'b7'}
 };
 const CHORD_DEGREES = {
-  Major:{0:'R',4:'3',7:'5'}, Minor:{0:'R',3:'b3',7:'5'},
-  Sus4:{0:'R',5:'4',7:'5'}, Sus2:{0:'R',2:'2',7:'5'},
-  Aug:{0:'R',4:'3',8:'#5'}, Dim:{0:'R',3:'b3',6:'b5'},
-  Add9:{0:'R',4:'3',7:'5',2:'9'}, '7':{0:'R',4:'3',7:'5',10:'b7'},
-  m7:{0:'R',3:'b3',7:'5',10:'b7'}, '5':{0:'R',7:'5'}
+  Major:{0:'R',4:'3',7:'5'}, Minor:{0:'R',3:'b3',7:'5'}, '5':{0:'R',7:'5'},
+  Sus2:{0:'R',2:'2',7:'5'}, Sus4:{0:'R',5:'4',7:'5'},
+  Dim:{0:'R',3:'b3',6:'b5'}, Aug:{0:'R',4:'3',8:'#5'},
+  '7':{0:'R',4:'3',7:'5',10:'b7'}, maj7:{0:'R',4:'3',7:'5',11:'7'},
+  m7:{0:'R',3:'b3',7:'5',10:'b7'}, m7b5:{0:'R',3:'b3',6:'b5',10:'b7'},
+  dim7:{0:'R',3:'b3',6:'b5',9:'bb7'},
+  Add9:{0:'R',4:'3',7:'5',2:'9'}, '9':{0:'R',4:'3',7:'5',10:'b7',2:'9'}
 };
 
 const INTERVAL_COLORS = {
   R:'#27ae60','1':'#27ae60','3':'#2980b9',b3:'#e74c3c',
   '5':'#2980b9',b5:'#e74c3c','#5':'#e74c3c','9':'#e74c3c',
   b7:'#e74c3c','7':'#e74c3c','4':'#e74c3c','2':'#e74c3c',
-  b2:'#e74c3c','#4':'#e74c3c','6':'#e74c3c',b6:'#e74c3c'
+  b2:'#e74c3c','#4':'#e74c3c','6':'#e74c3c',b6:'#e74c3c',bb7:'#e74c3c'
 };
 const GROUP_COLORS = {0:'#ff6600',1:'#9900cc',2:'#0066ff',3:'#009900'};
 const BOX_COLORS = {C:'#ff6600',A:'#9900cc',G:'#0066ff',E:'#009900',D:'#cc0000'};
@@ -659,9 +658,14 @@ const SCALE_OPTIONS = [
   ['Maj Blues', 'Maj Blues'], ['Min Blues', 'Min Blues'],
   ['Harm Minor', 'Harm Minor'], ['Mel Minor', 'Mel Minor']
 ];
-const CHORD_NAMES = ['Major','Minor','5','7','m7','Sus2','Sus4','Dim','Aug','Add9'];
+// Menu order: triads and the power chord, then their sevenths, then the 9ths.
+const CHORD_NAMES = ['Major','Minor','5','Sus2','Sus4','Dim','Aug','7','maj7','m7','m7b5','dim7','Add9','9'];
 // Menu labels where the internal name isn't self-explanatory.
-const CHORD_LABELS = { '5': '5 (Power)', '7': '7', m7: 'Minor 7' };
+const CHORD_LABELS = {
+  '5': 'Power (5)', Dim: 'Diminished', Aug: 'Augmented',
+  '7': 'Dominant 7', maj7: 'Major 7', m7: 'Minor 7', m7b5: 'Half-diminished', dim7: 'Diminished 7',
+  Add9: 'Add 9', '9': 'Dominant 9'
+};
 
 // Fret positions drawn (0 = open … 15 by default). Set from the Frets menu (onFretsChange).
 let N_FRETS = 16;
@@ -694,13 +698,16 @@ const state = {
   scaleShapes: new Set(), shapeFingers: false, frontBox: null,
   triadInv: 'all', selTriad: null, sendStyle: 'strum', sendPos: 'all',
   diatonic: true, keyRoot: '', keyScale: 'Ionian', keyTonic7: false,
-  chordSet: [], chordSetOn: false
+  chordSet: [], chordSetOn: false,
+  // Progression typed in Chords in Key, and which neck area it's shown in.
+  kpText: '', kpArea: 0
 };
 
 // Distinct box colors for chords shown together in a Chord Set.
 const CHORD_SET_COLORS = ['#2980b9','#e67e22','#16a085','#8e44ad','#c0392b','#27ae60','#d35400','#7f8c8d'];
 // Chord-name suffix per quality (for labels and the text-list field).
-const QSUF = { Major:'', Minor:'m', '7':'7', m7:'m7', '5':'5', Dim:'°', Sus2:'sus2', Sus4:'sus4', Aug:'aug', Add9:'add9' };
+const QSUF = { Major:'', Minor:'m', '5':'5', Sus2:'sus2', Sus4:'sus4', Dim:'°', Aug:'aug',
+  '7':'7', maj7:'maj7', m7:'m7', m7b5:'m7b5', dim7:'dim7', Add9:'add9', '9':'9' };
 // Flat spellings → the sharp names used internally.
 const FLATS = { CB:'B', DB:'C#', EB:'D#', FB:'E', GB:'F#', AB:'G#', BB:'A#' };
 
@@ -711,8 +718,10 @@ const FLATS = { CB:'B', DB:'C#', EB:'D#', FB:'E', GB:'F#', AB:'G#', BB:'A#' };
 // on its root (its tonic 7-ness is restored on the I chip, see buildDiatonicChips)
 // rather than as a Mixolydian harmonization.
 const CHORD_TO_SCALE = {
-  Major: 'Ionian', Minor: 'Aeolian', '7': 'Ionian', m7: 'Aeolian', '5': 'Ionian', Dim: 'Aeolian',
-  Aug: 'Ionian', Sus2: 'Ionian', Sus4: 'Ionian', Add9: 'Ionian'
+  Major: 'Ionian', Minor: 'Aeolian', '5': 'Ionian', Sus2: 'Ionian', Sus4: 'Ionian',
+  Dim: 'Aeolian', Aug: 'Ionian',
+  '7': 'Ionian', maj7: 'Ionian', m7: 'Aeolian', m7b5: 'Aeolian', dim7: 'Aeolian',
+  Add9: 'Ionian', '9': 'Ionian'
 };
 const DIATONIC_SUFFIX = { Major: '', Minor: 'm', Dim: '°', Aug: '+', '7': '7' };
 
@@ -1055,7 +1064,7 @@ function renderFretboard() {
 
   // Chord Set takes over the board: when active, the single-chord pattern,
   // CAGED, and triads are suppressed so only the chosen shapes are shown.
-  const csActive = chordSetActive();
+  const csActive = chordSetActive() || keyProgActive();
 
   // Scale shape boxes (pentatonic / blues), drawn under CAGED and triads
   if (!csActive) svg += getScaleShapeParts(fx, sy, circleR, fontSize);
@@ -1069,7 +1078,8 @@ function renderFretboard() {
   svg += triadParts;
 
   // Chord Set boxes (multiple chords as playable shapes, drawn at once)
-  svg += getChordSetParts(fx, sy, circleR, fontSize, W, H);
+  if (chordSetActive()) svg += getChordSetParts(fx, sy, circleR, fontSize, W, H, state.chordSet);
+  else if (keyProgActive()) svg += getChordSetParts(fx, sy, circleR, fontSize, W, H, keyProgEntries());
 
   // Source badge (top-left): shows whether the Player or the Fretboard tab is
   // currently driving the board, then the details of what's shown.
@@ -1088,8 +1098,8 @@ function renderFretboard() {
 }
 
 function getNoteCircles() {
-  // Chord Set mode draws its own shapes; hide the normal note pattern.
-  if (chordSetActive()) return [];
+  // Chord Set / progression mode draws its own shapes; hide the normal note pattern.
+  if (chordSetActive() || keyProgActive()) return [];
 
   const rootIdx = NOTES.indexOf(state.root);
   const sFreqs = getStrFreqs();
@@ -1362,7 +1372,9 @@ function setTriadInv(v) {
 // Compute the notes of one CAGED shape for a given root + chord quality, on
 // guitar. Picks the best chord tone near each pattern position. Returns
 // [{ si, fret, color, display, freq, isRoot }] or null if it won't fit.
-function computeShapeNotes(rootIdx, chordName, shapeName) {
+// `atBase` places the shape at that base fret (e.g. an octave up) instead of
+// its lowest position.
+function computeShapeNotes(rootIdx, chordName, shapeName, atBase) {
   if (rootIdx < 0) return null;
   const shape = CAGED_SHAPES[shapeName];
   if (!shape) return null;
@@ -1372,6 +1384,7 @@ function computeShapeNotes(rootIdx, chordName, shapeName) {
   const openNi = NOTES.indexOf(sNotes[shape.root_string]);
   let baseFret = (rootIdx - openNi) % 12 - shape.root_fret_in_pattern;
   if (baseFret < 0) baseFret += 12;
+  if (atBase != null) baseFret = atBase;
   if (baseFret >= N_FRETS) return null;
   if (chordName === '5') return powerChordNotes(rootIdx, shapeName);
 
@@ -1595,15 +1608,15 @@ function chordSetEntryNotes(c) {
   return notes ? { shapeName, notes } : null;
 }
 
-function getChordSetParts(fx, sy, circleR, fontSize, W, H) {
-  if (!chordSetActive()) return '';
+function getChordSetParts(fx, sy, circleR, fontSize, W, H, list) {
+  if (!list || !list.length) return '';
 
   // Resolve every chord's shape first so we can find positions shared between
   // chords (same string+fret) and call them out — easy to see what stays put
   // across a change.
   // Scale runs are drawn as one box per shape position, under the chords.
   const drawn = [];
-  state.chordSet.forEach((c, idx) => {
+  list.forEach((c, idx) => {
     const col = CHORD_SET_COLORS[idx % CHORD_SET_COLORS.length];
     if (c.kind === 'scale') {
       if (c.ns !== 6) return;
@@ -1650,7 +1663,7 @@ function getChordSetParts(fx, sy, circleR, fontSize, W, H) {
   // Labels sit above their boxes. When boxes overlap, the labels line up side
   // by side (in chord order) instead of stacking on each other.
   for (const d of drawn) {
-    if (!d.scale) d.label = d.c.root + (QSUF[d.c.q] || '') + ' (' + d.shapeName + ')';
+    if (!d.scale) d.label = d.c.boxLabel || d.c.root + (QSUF[d.c.q] || '') + ' (' + d.shapeName + ')';
     d.text = d.label;
   }
   placeLabelsAbove(drawn, lf, W);
@@ -2055,7 +2068,7 @@ function setAllScaleShapes(on) {
 // Only shown while a shape is actually on the board, so it never looks like a
 // control that does nothing.
 function shapesShowing() {
-  if (chordSetActive()) return false;
+  if (chordSetActive() || keyProgActive()) return false;
   return scaleShapesActive() || (!isBass() && computeCagedShapes().length > 0);
 }
 
@@ -2254,7 +2267,8 @@ function sectionSummaries() {
   };
   s['sec-fretboard'] = nameLabel();
   s['diatonic-section'] = state.diatonic
-    ? ('On' + (state.keyRoot ? ' · ' + state.keyRoot + ' ' + keyScaleLabel(state.keyScale) : '')) : 'Off';
+    ? ('On' + (state.keyRoot ? ' · ' + state.keyRoot + ' ' + keyScaleLabel(state.keyScale) : '')
+      + (keyProgActive() ? ' · ' + keyProgChords().map(c => c.roman).join('–') : '')) : 'Off';
   const shp = [];
   if (scaleShapesActive()) shp.push('Scale ' + [...state.scaleShapes].sort((a, b) => a - b).join(' '));
   const cagedShown = isBass() ? [] : computeCagedShapes();
@@ -2287,6 +2301,7 @@ function onFretsChange() {
   const n = parseInt(document.getElementById('sel-frets').value) || 15;
   N_FRETS = n + 1;                                  // positions 0 (open) … n
   try { localStorage.setItem('fretCount', String(n)); } catch (e) {}
+  buildKeyProg();
   renderFretboard();
 }
 
@@ -3405,6 +3420,8 @@ function importChordSheet(text) {
 function getInfoText() {
   if (chordSetActive())
     return { src: 'PLAYER', text: state.chordSet.map(c => c.kind === 'scale' ? c.label : c.root + (QSUF[c.q] || '')).join(' · ') + ' · on neck' };
+  if (keyProgActive())
+    return { src: 'FRETBOARD', text: 'Key ' + state.keyRoot + ' | ' + keyProgChords().map(c => c.roman).join('–') + ' | frets ' + kpAreaLabel(keyProgAreas()[state.kpArea]) };
   let text = '';
   if (state.view === 'all') text = 'All Notes';
   else if (state.view === 'root') text = state.root + ' Root';
@@ -3465,6 +3482,7 @@ function onSettingChange() {
     state.keyTonic7 = state.view === 'chord' && state.chord === '7';
   }
   buildDiatonicChips();
+  buildKeyProg();
   buildChips();
   renderFretboard();
 }
@@ -3476,7 +3494,7 @@ function onSoundChange() {
   const wasBass = isBass();
   if (v === 'bass') { state.instrument = 'bass'; state.tone = 'bass'; }
   else { state.instrument = 'guitar'; state.tone = v; }
-  if (isBass() !== wasBass) { state.caged.clear(); state.triadGrps.clear(); buildChips(); }
+  if (isBass() !== wasBass) { state.caged.clear(); state.triadGrps.clear(); buildChips(); buildKeyProg(); }
   try { localStorage.setItem('fbSound', v); } catch (e) {}      // shared with the theory page
   renderFretboard();
   // Start loading the recordings for this sound (no test note).
@@ -3503,12 +3521,14 @@ function clearBoard() {
   state.view = 'all'; state.root = ''; state.caged.clear(); state.triadGrps.clear();
   state.scaleShapes.clear(); state.shapeFingers = false; state.frontBox = null;
   state.diatonic = true; state.keyRoot = ''; state.keyScale = 'Ionian'; state.keyTonic7 = false;   // Chords in Key defaults to On
+  state.kpText = ''; state.kpArea = 0;
   updateDiatonicBtn();
   document.getElementById('sel-root').value = '';
   document.getElementById('sel-type').value = 'all';
   onTypeChange();
   buildChips();
   buildDiatonicChips();
+  buildKeyProg();
   renderFretboard();
 }
 
@@ -3568,6 +3588,7 @@ function toggleDiatonic() {
   }
   updateDiatonicBtn();
   buildDiatonicChips();
+  buildKeyProg();
   renderFretboard();
 }
 
@@ -3719,7 +3740,7 @@ function updateSendPreview() {
   const bar = document.getElementById('send-bar');
   const btn = document.getElementById('send-btn');
   if (!bar || !btn) return;
-  const t = sendTarget();
+  const t = keyProgActive() ? null : sendTarget();   // the single chord isn't what's on the neck
   bar.style.display = t ? '' : 'none';
   const seg = document.getElementById('send-style-seg');
   if (seg) seg.style.display = t && t.kind === 'chord' ? '' : 'none';
@@ -3801,6 +3822,142 @@ function selectDiatonic(noteName, type) {
   selectingDiatonic = false;
 }
 
+// ── Progression in the key: the closest grouping of chord shapes ──
+// Type a progression in Roman numerals ("I IV V", "ii7 V7 Imaj7") and each
+// chord is drawn with one CAGED shape, all in the same area of the neck
+// (e.g. open C · F E@1 · open G, or C D@10 · F G@13 · G A@10). The Frets
+// menu steps through the areas where the whole progression fits.
+const KP_WINDOW = 4;                       // frets the hand covers without moving
+// Harder barre shapes rank a little behind E/A/D when an area has a choice.
+const KP_SHAPE_COST = { E: 0, A: 0, D: 0.3, C: 0.6, G: 0.8 };
+const ROMANS = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii'];
+
+// The key's chord on a degree (0 = I): its triad, or its diatonic 7th chord.
+function keyChord(deg, seventh) {
+  const ki = NOTES.indexOf(state.keyRoot);
+  const tri = diatonicTriads(state.keyScale || 'Ionian');
+  const d = tri[deg];
+  let q = d.type, roman = d.roman;
+  if (seventh) {
+    const s7 = (tri[(deg + 6) % 7].deg - d.deg + 12) % 12;
+    const q7 = { Major: s7 === 11 ? 'maj7' : '7', Minor: s7 === 10 && 'm7', Dim: s7 === 10 ? 'm7b5' : s7 === 9 && 'dim7' }[d.type];
+    if (q7) { q = q7; roman = q7 === 'm7b5' ? roman.replace('°', 'ø') + '7' : roman + (q7 === 'maj7' ? 'maj7' : '7'); }
+  } else if (state.keyTonic7 && d.type === 'Major') { q = '7'; roman += '7'; }
+  return { roman, root: NOTES[(ki + d.deg) % 12], q };
+}
+
+// Parse the typed progression ("I vi ii V", "ii7-V7-Imaj7", "1 4 5"). Quality
+// comes from the key; a 7 in a chord asks for its 7th chord. Null if invalid.
+function keyProgChords() {
+  if (!state.keyRoot) return null;
+  const toks = state.kpText.split(/[\s,\-–—|]+/).filter(Boolean);
+  const out = [];
+  for (const tok of toks) {
+    const m = tok.match(/^(vii|vi|iv|v|iii|ii|i|[1-7])(.*)$/i);
+    if (!m) return null;
+    const deg = /\d/.test(m[1]) ? +m[1] - 1 : ROMANS.indexOf(m[1].toLowerCase());
+    out.push(keyChord(deg, /7/.test(m[2])));
+  }
+  return out.length ? out : null;
+}
+
+// Every playable CAGED voicing of a chord, in both octaves where it fits.
+function kpVoicings(root, q) {
+  const ri = NOTES.indexOf(root), out = [];
+  for (const shape of 'CAGED') {
+    const sh = CAGED_SHAPES[shape];
+    const b0 = shapeBaseFret(ri, shape);
+    for (const base of [b0, b0 + 12]) {
+      if (base + Math.max(...sh.pattern) >= N_FRETS) continue;
+      const notes = computeShapeNotes(ri, q, shape, base);
+      if (!notes || notes.length < sh.pattern.filter(o => o >= 0).length) continue;
+      const frets = notes.map(n => n.fret), fretted = frets.filter(f => f > 0);
+      if (fretted.length && Math.max(...fretted) - Math.min(...fretted) > 4) continue;   // too wide a stretch
+      out.push({ shape, base, notes, lo: Math.min(...frets), hi: Math.max(...frets), rootFret: base + sh.root_fret_in_pattern });
+    }
+  }
+  return out;
+}
+
+// How far a voicing sits outside a hand window starting at fret w.
+function kpCost(v, w) {
+  return Math.max(0, w - v.lo) + Math.max(0, v.hi - (w + KP_WINDOW - 1))
+    + (v.base > 0 ? KP_SHAPE_COST[v.shape] : 0) + v.base * 0.01;
+}
+
+// Slide the hand window up the neck, taking each chord's closest voicing at
+// every spot. The distinct results the hand can hold are the areas, lowest
+// first: [{ lo, hi, chords: [{ root, q, v }] }] (one entry per distinct chord).
+let kpCache = { key: '', areas: [] };
+function keyProgAreas() {
+  const chords = keyProgChords();
+  if (!chords || isBass()) return [];
+  const key = [state.keyRoot, state.keyScale, state.keyTonic7, N_FRETS, chords.map(c => c.root + c.q).join(' ')].join('|');
+  if (kpCache.key === key) return kpCache.areas;
+  const uniq = chords.filter((c, i) => chords.findIndex(u => u.root === c.root && u.q === c.q) === i);
+  const cands = uniq.map(c => kpVoicings(c.root, c.q));
+  const areas = [], seen = new Set();
+  if (cands.every(cs => cs.length)) {
+    for (let w = 0; w + KP_WINDOW - 1 < N_FRETS; w++) {
+      const picks = cands.map(cs => cs.reduce((a, b) => kpCost(b, w) < kpCost(a, w) ? b : a));
+      const k = picks.map(p => p.shape + p.base).join();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const lo = Math.min(...picks.map(p => p.lo)), hi = Math.max(...picks.map(p => p.hi));
+      if (hi - lo <= 5) areas.push({ lo, hi, chords: uniq.map((c, i) => ({ ...c, v: picks[i] })) });
+    }
+    areas.sort((a, b) => a.lo - b.lo || a.hi - b.hi);
+  }
+  kpCache = { key, areas };
+  return areas;
+}
+
+function keyProgActive() {
+  return state.diatonic && keyProgAreas().length > 0;
+}
+
+// Chord-set style entries for the neck: one box per distinct chord.
+function keyProgEntries() {
+  const a = keyProgAreas()[state.kpArea];
+  return a ? a.chords.map(({ root, q, v }) => ({
+    root, q, shape: v.shape, voicing: v.notes.map(n => [n.si, n.fret]),
+    boxLabel: root + (QSUF[q] || '') + ' ' + (v.base === 0 ? 'open' : v.shape + '@' + v.rootFret)
+  })) : [];
+}
+
+function kpAreaLabel(a) { return (a.lo === 0 ? 'Open' : a.lo) + '–' + a.hi; }
+
+function onKeyProgInput() {
+  const prev = keyProgAreas()[state.kpArea];
+  state.kpText = document.getElementById('kp-text').value;
+  const areas = keyProgAreas();
+  // Stay near the area that was showing.
+  state.kpArea = prev && areas.length
+    ? areas.reduce((bi, a, i) => Math.abs(a.lo - prev.lo) < Math.abs(areas[bi].lo - prev.lo) ? i : bi, 0) : 0;
+  if (areas.length && state.chordSetOn) { state.chordSetOn = false; refreshChordSet(); }
+  buildKeyProg();
+  renderFretboard();
+}
+
+function onKeyProgArea() {
+  state.kpArea = +document.getElementById('kp-area').value;
+  renderFretboard();
+}
+
+// Keep the Frets menu in step with the key and neck length.
+function buildKeyProg() {
+  const row = document.getElementById('kp-row');
+  if (!row) return;
+  row.style.display = state.diatonic && state.keyRoot && !isBass() ? '' : 'none';
+  document.getElementById('kp-text').value = state.kpText;
+  const areas = keyProgAreas();
+  if (state.kpArea >= areas.length) state.kpArea = 0;
+  const sel = document.getElementById('kp-area');
+  sel.innerHTML = areas.map((a, i) => `<option value="${i}">${kpAreaLabel(a)}</option>`).join('');
+  sel.value = String(state.kpArea);
+  sel.disabled = !areas.length;
+}
+
 // ── Chord Set: the Player's chord items drawn on the neck ──
 // "Show on neck" draws every chord item in the Player as a coloured box
 // (same colours as the cards), so you can see how the changes connect.
@@ -3857,6 +4014,7 @@ function updateShapeBtn() {
 
 function toggleChordSet() {
   state.chordSetOn = !state.chordSetOn;
+  if (state.chordSetOn && state.kpText) { state.kpText = ''; buildKeyProg(); }
   refreshChordSet();
 }
 
@@ -3884,15 +4042,19 @@ function parseChordSetToken(tok) {
   if (NOTES.indexOf(rn) < 0) return null;
   const ql = m[2].toLowerCase();
   let q = 'Major';
-  if (/^(dim|°|o(?![a-z]))/.test(ql)) q = 'Dim';
+  if (/^(dim7|°7|o7)/.test(ql)) q = 'dim7';
+  else if (/^(dim|°|o(?![a-z]))/.test(ql)) q = 'Dim';
   else if (/^(aug|\+)/.test(ql)) q = 'Aug';
   else if (/^sus2/.test(ql)) q = 'Sus2';
   else if (/^sus/.test(ql)) q = 'Sus4';
-  else if (/^(m|min|minor|-)7(?!b5)/.test(ql)) q = 'm7';
+  else if (/^add9/.test(ql)) q = 'Add9';
+  else if (/^(maj7|major7|ma7|Δ7?)/.test(ql)) q = 'maj7';
+  else if (/^(ø|(m|min|minor|-)7(b5|♭5|-5))/.test(ql)) q = 'm7b5';
+  else if (/^(m|min|minor|-)7/.test(ql)) q = 'm7';
   else if (/^m(?!aj)/.test(ql)) q = 'Minor';
+  else if (/^(9|dom9|dominant9)/.test(ql)) q = '9';
   else if (/^(7|dom7|dominant7)/.test(ql)) q = '7';
   else if (/^5/.test(ql)) q = '5';
-  else if (/^add9/.test(ql)) q = 'Add9';
   return { root: rn, q, shape };
 }
 
@@ -4440,11 +4602,14 @@ function init() {
   const csRoot = document.getElementById('cs-root');
   NOTES.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; csRoot.appendChild(o); });
   csRoot.value = 'C';
+  const csQual = document.getElementById('cs-qual');
+  CHORD_NAMES.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = CHORD_LABELS[n] || n; csQual.appendChild(o); });
   loadSeq();
   onTypeChange();
   buildChips();
   updateDiatonicBtn();
   buildDiatonicChips();
+  buildKeyProg();
   refreshChordSet();
   updateSendPreview();
   loadLicks();
